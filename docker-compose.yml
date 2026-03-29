@@ -1,0 +1,38 @@
+version: "3.8"
+
+services:
+  # The Python Quant Backend
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: quant_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+    volumes:
+      - ./output:/app/output
+    restart: unless-stopped
+    networks:
+      - quant_net
+
+  # The Next.js Bloomberg Terminal UI
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    container_name: quant_terminal
+    ports:
+      - "3001:3001"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - quant_net
+
+networks:
+  quant_net:
+    driver: bridge
