@@ -77,6 +77,26 @@ services:
       - aladdin_net
     restart: "no"           # run manually: docker-compose run --rm ingestion
 
+  # ── ORE / XVA Microservice (QuantLib-ORE) ────────────────────────────────
+  ore:
+    build:
+      context: .
+      dockerfile: services/ore/Dockerfile
+    container_name: aladdin_ore
+    ports:
+      - "8080:8080"      # XVA service → http://localhost:8080/docs
+    environment:
+      PYTHONPATH: /app
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - aladdin_net
+
   # ── Auth Microservice ─────────────────────────────────────────────────────
   auth:
     build:
