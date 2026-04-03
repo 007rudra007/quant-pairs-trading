@@ -1,132 +1,120 @@
-# Quantitative Pairs Trading System — Implementation Plan
+# Aladdin Clone: End-to-End Trading System
 
-Build a professional-grade pairs trading + volatility system for NIFTY/BankNifty, starting with the recommended entry point: **Phase 2, Task 4** (Engle-Granger cointegration on HDFC Bank & ICICI Bank), then building outward through all phases.
+A quantitative trading system deployable on OCI with NSE trading, based on a granular 10-week implementation plan.
+
+## User Review Required
+
+> [!WARNING]
+> This plan will require installing Docker Desktop, Minikube, Helm, and Kubectl locally on Windows to begin Week 1. These tools typically require manual approval, reboots, and administrator access (e.g., using Chocolatey or Winget). 
+> Please approve this plan so we can begin the installation of these required tools and process Week 1.
 
 ## Proposed Changes
 
-### 1. Environment Setup
-
-#### [NEW] `requirements.txt`
-Install all required Python libraries:
-- `pandas`, `numpy`, `scipy`, `matplotlib`, `statsmodels` — core math & data
-- `yfinance` — 5 years of daily data for HDFC Bank (`HDFCBANK.NS`) and ICICI Bank (`ICICIBANK.NS`)
-- `arch` — GARCH(1,1) volatility modeling (Task 5)
-- `pykalman` — Kalman Filter dynamic hedge ratio (Task 6)
-- `quantstats` — tearsheet generation (Task 12)
+We will strictly follow the provided 10-week plan with no changes to the steps. Below is the structured roadmap.
 
 ---
 
-### 2. Phase 2: Alpha Research (Core Python Modules)
+### Phase 1: Week 1: Foundation (Infra + Auth)
+**Goal**: Running Kubernetes cluster with secure API gateway.
 
-#### [NEW] `alpha/cointegration.py` (Task 4)
-- Fetch 5 years of daily adjusted close data for HDFCBANK.NS and ICICIBANK.NS via `yfinance`
-- Compute OLS hedge ratio (linear regression of one price on the other)
-- Compute the spread: `spread = price_A - hedge_ratio * price_B`
-- Run **Engle-Granger cointegration test** via `statsmodels.tsa.stattools.coint`
-- Calculate Z-score of the spread
-- Plot: price series, spread, Z-score with ±2σ bands
-- Print test statistics (t-stat, p-value, critical values)
+1. **Local K8s Setup:** Install minikube on Ubuntu/Windows. Provide exact commands for kubectl context switch. Test with nginx deployment.
+2. **OCI Cluster (Prod):** Step-by-step: Create OKE Kubernetes cluster on OCI Free Tier. Generate kubeconfig. Budget <₹500/month.
+3. **Docker Base:** Dockerfile for Python 3.12 FastAPI app with QuantLib, LangGraph. Multi-stage build <500MB.
+4. **Auth Service:** FastAPI /auth endpoint with JWT (Keycloak OSS). Users: admin/trader. Dockerize + Helm chart.
 
-#### [NEW] `alpha/garch_model.py` (Task 5)
-- Import spread from cointegration module
-- Fit a **GARCH(1,1)** model on spread returns using `arch` library
-- Compute rolling conditional volatility
-- Generate volatility-adjusted Z-score thresholds (dynamic bands)
-- Plot spread with GARCH volatility bands overlaid
-
-#### [NEW] `alpha/kalman_filter.py` (Task 6)
-- Implement **Kalman Filter** using `pykalman` to dynamically estimate hedge ratio
-- Compare Kalman hedge ratio vs. static OLS hedge ratio over time
-- Plot the evolving hedge ratio
-- Compute Kalman-filtered spread and its Z-score
+*Deploy: `kubectl apply -f auth.yaml`; test login.*
 
 ---
 
-### 3. Phase 3: Event-Driven Backtester
+### Phase 2: Week 2: Data Pipeline
+**Goal**: Real-time NSE data ingestion + lake.
 
-#### [NEW] `backtester/engine.py` (Task 7)
-- Event-driven architecture: `MarketEvent`, `SignalEvent`, `OrderEvent`, `FillEvent`
-- Process bars one-by-one, no look-ahead bias
-- Portfolio class tracking positions, cash, equity curve
+5. **NSE Ingestion:** Python script: yfinance + NSEpy fetch NIFTY50/BankNifty OHLCV 1min. Save Parquet to MinIO.
+6. **Spark Pipeline:** Dockerized Apache Spark job: Process 1TB tick data daily. Delta Lake format. Kubernetes cronjob YAML.
+7. **MinIO/S3:** Helm install MinIO on K8s. Python boto3 client for portfolio uploads. IAM roles.
 
-#### [NEW] `backtester/costs.py` (Task 8)
-- Indian market friction model: STT, exchange transaction charges, SEBI turnover fees, stamp duty
-- Applied automatically on each `FillEvent`
-
-#### [NEW] `backtester/slippage.py` (Task 9)
-- Randomized slippage model (0.5–1.5 ticks) applied to limit order fills
-- Configurable latency simulation
+*Test: Query 1M rows; latency <2s.*
 
 ---
 
-### 4. Phase 4: Risk Management & Tearsheet
+### Phase 3: Week 3-4: Risk Engine (Core Aladdin)
+**Goal**: VaR/Monte Carlo identical to Aladdin SDK.
 
-#### [NEW] `risk/metrics.py` (Tasks 10–11)
-- `max_drawdown(equity_curve)` — peak-to-trough calculation
-- `calmar_ratio(equity_curve)` — annualized return / max drawdown
-- `historical_var(returns, confidence=0.99)` — 99% historical VaR
+8. **QuantLib Setup:** pip install QuantLib-Python. Example: Black-Scholes pricer for NIFTY calls.
+9. **VaR Service:** FastAPI /risk/var: Input portfolio JSON, output historical/parametric VaR + ES. NumPy 10k sims.
+10. **Stress Tests:** Aladdin-like shocks: COVID(-30%), Rate+200bps. Endpoint /risk/stress.
+11. **GARCH Vol:** arch library GJR-GARCH fit on NIFTY returns. Forecast 1D/1W vol for risk.
+12. **ORE Integration:** Docker QuantLib-ORE sim: XVA for derivatives portfolio.
 
-#### [NEW] `risk/tearsheet.py` (Task 12)
-- Generate full PDF tearsheet using `quantstats`
-- Metrics: Sharpe, Sortino, Kurtosis, monthly return heatmaps
-
----
-
-### 5. Phase 1: Data Infrastructure (Later)
-
-#### [NEW] `data/fetcher.py` (Task 1)
-- Abstraction layer for data sources (yfinance initially, broker API later)
-
-#### [NEW] `data/scrubber.py` (Task 3)
-- Detect missing data packets, forward-fill gaps, align timestamps
-
-> [!NOTE]
-> Task 2 (TimescaleDB/ArcticDB setup) is deferred — we use flat files initially, then migrate to a proper time-series DB when moving to live trading.
+*Deploy services; test portfolio JSON → VaR report.*
 
 ---
 
-### 6. Phase 6: Frontend UI (Bloomberg Terminal Aesthetic)
+### Phase 4: Week 5-6: AI Multi-Agent Layer
+**Goal**: LangGraph agents mirroring BlackRock's production AI.
 
-> [!IMPORTANT]
-> Node.js is not currently installed. We will install it before building the UI.
+13. **LangGraph Scaffold:** LangGraph StateGraph: 4 agents (Macro, Quant, Trade, Compliance). Command routing like Synthetix Alpha.
+14. **Macro Agent (RAG)::** Offline multimodal RAG: Ingest NSE news/PDFs. FAISS + Llama3. Query 'NIFTY outlook' → thesis.
+15. **Quant Agent:** /agent/quant: Input signals → GARCH/MC risk scores. Output: {risk_score: 0.7}.
+16. **Consensus:** LLM debate: Agents vote on trade thesis. Softmax confidence.
+17. **Offline Mode:** Extend my multimodal RAG: Add agent traces to Streamlit debug.
 
-#### [NEW] Next.js + TypeScript project in `ui/`
-- 4-panel grid layout on true black (`#000000`) background
-- Monospace font (Fira Code), amber (`#FFB000`) text, neon green/red directional colors
-- **Top Left:** Spread Z-Score line chart with GARCH volatility bands (Lightweight Charts / Plotly)
-- **Bottom Left:** Cointegration Matrix table (AG Grid) with live columns
-- **Top Right:** Execution Log (scrolling terminal output)
-- **Bottom Right:** Live Risk Report (Total Exposure, VaR, PnL, Margin)
-- WebSocket integration for real-time data streaming
+*Test: End-to-end query → agent decision.*
 
 ---
+
+### Phase 5: Week 7-8: Portfolio & Trading
+**Goal**: Optimizer + live execution.
+
+18. **Optimizer:** CVXPY mean-variance: NSE universe, constraints (beta<1, sectors). /portfolio/optimize.
+19. **FIX Engine:** QuickFIX/Python: Connect Zerodha Kite API. Place market/limit orders.
+20. **Backtester:** Qlib workflow: Event-driven backtest pairs trading. Metrics: Sharpe, MDD.
+21. **Compliance:** SEBI rules checker: Position limits, KYC flags.
+
+*Live trade test: Paper → real ₹1000 NIFTY position.*
+
+---
+
+### Phase 6: Week 9: Dashboard + Monitoring
+**Goal**: Aladdin UX clone.
+
+22. **React Frontend:** Vite React app: Portfolio viewer, risk charts (Recharts), agent chat. API proxy.
+23. **Streamlit MVP:** Streamlit dashboard: Upload portfolio → VaR heatmap + agent sim.
+24. **Grafana Dash:** Prometheus scrape FastAPI metrics. Risk/vol dashboards.
+25. **ELK Logs:** Fluentd → Elasticsearch → Kibana. Agent trace search.
+
+---
+
+### Phase 7: Week 10: Deploy & Scale
+
+26. **CI/CD:** GitHub Actions: Lint/test/build/push Docker → OCI registry → ArgoCD sync.
+27. **Helm Umbrella:** Single Helm chart: All microservices + Postgres + Redis.
+28. **Load Test:** k6 script: 1000 concurrent /risk calls. Tune HPA autoscaling.
+29. **Security:** Kyverno policies: Pod security, network policies. Cert-Manager TLS.
+30. **Backup/Monitor:** Velero backups to OCI. PagerDuty alerts on Sharpe drop.
+
+---
+
+## Required Tools Installation
+
+We need to install the following core tools on the Windows host to proceed with building the infrastructure. Once approved, I will initiate installation for:
+- `docker` (may require manual install / Windows Docker Desktop)
+- `minikube` via package manager (e.g., winget)
+- `kubectl` 
+- `helm`
+- Python libraries
+
+## Open Questions
+- Do you have administrative access to this Windows system to install Docker Desktop and Minikube?
+- Would you like me to attempt auto-installing these tools via `winget`, or would you prefer to install Docker manually first?
 
 ## Verification Plan
 
 ### Automated Tests
-1. **Phase 2 verification** — Run `python alpha/cointegration.py` and verify:
-   - Data downloaded successfully (5 years of daily OHLCV)
-   - Engle-Granger p-value printed
-   - Spread and Z-score plots saved to `output/` directory
-   - No runtime errors
-
-2. **GARCH verification** — Run `python alpha/garch_model.py`:
-   - GARCH model converges without warnings
-   - Volatility-adjusted bands plotted
-
-3. **Kalman Filter verification** — Run `python alpha/kalman_filter.py`:
-   - Dynamic hedge ratio plot generated
-   - Kalman-filtered spread plotted
-
-4. **Backtester verification** — Run `python backtester/engine.py`:
-   - Event loop processes all bars
-   - Equity curve generated with costs and slippage applied
-
-5. **Risk verification** — Run `python risk/metrics.py`:
-   - Max drawdown, Calmar ratio, VaR printed correctly
-
-6. **UI verification** — Run `npm run dev` in `ui/` and verify 4-panel layout renders in browser
+- `kubectl version --client` and `minikube status` should succeed.
+- Python tests for `QuantLib` or any other dependencies.
+- Infrastructure and microservices tested per the 10-week milestones defined above.
 
 ### Manual Verification
-- Visually inspect all generated plots for correctness
-- Verify Bloomberg Terminal aesthetic in browser (colors, fonts, grid layout)
+- Verify Docker Desktop and Minikube are running.
+- Ensure Kubernetes context points correctly.

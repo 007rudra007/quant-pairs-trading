@@ -20,6 +20,9 @@ import numpy as np
 import pandas as pd
 from datetime import datetime
 
+# ── Phase 2: Data pipeline router ─────────────────────────────────
+from api.routes.data import router as data_router
+
 # ── Quant modules ──────────────────────────────────────────────────
 from alpha.cointegration import (
     fetch_data, compute_hedge_ratio, compute_spread,
@@ -31,13 +34,20 @@ from backtester.engine import BacktestEngine
 from risk.metrics import generate_risk_report
 
 # ── App ────────────────────────────────────────────────────────────
-app = FastAPI(title="Quant Pairs API", version="1.0.0")
+app = FastAPI(
+    title="Aladdin Quant API",
+    version="2.0.0",
+    description="Quantitative trading platform: pairs trading, risk engine, data pipeline.",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ── Mount routers ──────────────────────────────────────────────────
+app.include_router(data_router)
 
 
 # ── Request model ──────────────────────────────────────────────────
@@ -228,7 +238,15 @@ async def live_zscore(
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "time": datetime.utcnow().isoformat()}
+    from api.routes.data import _get_storage
+    sc = _get_storage()
+    storage_status = sc.health_check() if sc else {"status": "unavailable"}
+    return {
+        "status": "ok",
+        "version": "2.0.0",
+        "time": datetime.utcnow().isoformat(),
+        "storage": storage_status,
+    }
 
 
 # ── Entry point ────────────────────────────────────────────────────
