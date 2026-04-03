@@ -29,6 +29,9 @@ from api.routes.risk import router as risk_router
 # ── Phase 4: AI Multi-Agent router ──────────────────────────────────
 from api.routes.agent import router as agent_router
 
+# ── Phase 5: Portfolio & Trading router ──────────────────────────────
+from api.routes.portfolio import router as portfolio_router
+
 # ── Quant modules ──────────────────────────────────────────────────
 from alpha.cointegration import (
     fetch_data, compute_hedge_ratio, compute_spread,
@@ -42,8 +45,8 @@ from risk.metrics import generate_risk_report
 # ── App ────────────────────────────────────────────────────────────
 app = FastAPI(
     title="Aladdin Quant API",
-    version="2.0.0",
-    description="Quantitative trading platform: pairs trading, risk engine, data pipeline.",
+    version="5.0.0",
+    description="Quantitative trading platform: optimizer, backtester, risk engine, AI agents.",
 )
 app.add_middleware(
     CORSMiddleware,
@@ -56,6 +59,7 @@ app.add_middleware(
 app.include_router(data_router)
 app.include_router(risk_router)
 app.include_router(agent_router)
+app.include_router(portfolio_router)   # Phase 5
 
 
 # ── Request model ──────────────────────────────────────────────────
