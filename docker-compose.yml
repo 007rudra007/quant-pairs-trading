@@ -137,6 +137,11 @@ services:
       BUCKET_DELTA: "aladdin-delta"
       BUCKET_PORTFOLIOS: "aladdin-portfolios"
       BUCKET_REPORTS: "aladdin-reports"
+      # Phase 4: Ollama LLM connection
+      OLLAMA_BASE_URL: "http://ollama:11434"
+      OLLAMA_MODEL: "llama3"
+      LLM_TIMEOUT: "120"
+      LLM_MAX_RETRIES: "3"
     volumes:
       - ./output:/app/output
       - ./data:/app/data
@@ -144,6 +149,8 @@ services:
       auth:
         condition: service_healthy
       minio:
+        condition: service_healthy
+      ollama:
         condition: service_healthy
     restart: unless-stopped
     networks:
@@ -173,4 +180,5 @@ networks:
 volumes:
   output_data:
   minio_data:          # persistent MinIO storage across restarts
+  ollama_data:         # persistent Ollama model storage (~4GB for llama3)
 

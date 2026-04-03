@@ -26,6 +26,9 @@ from api.routes.data import router as data_router
 # ── Phase 3: Risk engine router ─────────────────────────────────────
 from api.routes.risk import router as risk_router
 
+# ── Phase 4: AI Multi-Agent router ──────────────────────────────────
+from api.routes.agent import router as agent_router
+
 # ── Quant modules ──────────────────────────────────────────────────
 from alpha.cointegration import (
     fetch_data, compute_hedge_ratio, compute_spread,
@@ -52,6 +55,7 @@ app.add_middleware(
 # ── Mount routers ──────────────────────────────────────────────────
 app.include_router(data_router)
 app.include_router(risk_router)
+app.include_router(agent_router)
 
 
 # ── Request model ──────────────────────────────────────────────────
