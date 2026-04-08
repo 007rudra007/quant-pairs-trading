@@ -1,7 +1,7 @@
 # ──────────────────────────────────────────────
 # Stage 1: Builder — install all heavy deps here
 # ──────────────────────────────────────────────
-FROM python:3.12-slim AS builder
+FROM python:3.12.5-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -29,11 +29,10 @@ RUN pip install --upgrade pip && \
 # ──────────────────────────────────────────────
 # Stage 2: Runtime — lean final image < 500 MB
 # ──────────────────────────────────────────────
-FROM python:3.12-slim AS runtime
+FROM python:3.12.5-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app \
     PATH="/install/bin:$PATH" \
     PYTHONPATH="/install/lib/python3.12/site-packages:/app"
 
@@ -48,12 +47,16 @@ COPY --from=builder /install /install
 
 WORKDIR /app
 
+RUN addgroup --system appgroup && adduser --system --group appuser
+
 # Copy application source
-COPY alpha/    ./alpha/
-COPY api/      ./api/
-COPY backtester/ ./backtester/
-COPY data/     ./data/
-COPY risk/     ./risk/
+COPY --chown=appuser:appgroup alpha/    ./alpha/
+COPY --chown=appuser:appgroup api/      ./api/
+COPY --chown=appuser:appgroup backtester/ ./backtester/
+COPY --chown=appuser:appgroup data/     ./data/
+COPY --chown=appuser:appgroup risk/     ./risk/
+
+USER appuser
 
 EXPOSE 8000
 

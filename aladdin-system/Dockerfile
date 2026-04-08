@@ -1,5 +1,5 @@
 # Use official low-footprint Python image
-FROM python:3.10-slim
+FROM python:3.12.5-slim
 
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE 1
@@ -20,15 +20,24 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Create non-root user
+RUN addgroup --system appgroup && adduser --system --group appuser
+
 # Copy backend codebase
-COPY alpha/ ./alpha/
-COPY api/ ./api/
-COPY backtester/ ./backtester/
-COPY data/ ./data/
-COPY risk/ ./risk/
+COPY --chown=appuser:appgroup alpha/ ./alpha/
+COPY --chown=appuser:appgroup api/ ./api/
+COPY --chown=appuser:appgroup backtester/ ./backtester/
+COPY --chown=appuser:appgroup data/ ./data/
+COPY --chown=appuser:appgroup risk/ ./risk/
 
 # Expose FastAPI port
 EXPOSE 8000
+
+# Switch to non-root user
+USER appuser
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
 
 # Run the API server via Uvicorn explicitly
 CMD ["uvicorn", "api.server:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
